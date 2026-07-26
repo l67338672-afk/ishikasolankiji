@@ -52,6 +52,15 @@ export class HeartInteraction {
     this._isPointerDown = false;
     this._dragStartMouse = new THREE.Vector2(0, 0);
 
+    // Inertia variables for orbit and zoom
+    this._pinchStartDist = null;
+    this._orbitVelocity = new THREE.Vector2(0, 0);
+    this._zoomVelocity = 0;
+
+    // Raw input accumulators cleared per frame
+    this._rawOrbitDelta = new THREE.Vector2(0, 0);
+    this._rawZoomDelta = 0;
+
     // State machine
     this.state = STATE.IDLE;
     this._stateTime = 0;      // seconds spent in current state
@@ -77,6 +86,10 @@ export class HeartInteraction {
       cursorForce:    new THREE.Vector3(),
       // How much the camera should parallax-shift due to mouse ([-1,1] x/y)
       parallaxNDC:    new THREE.Vector2(0, 0),
+      // Drag/Orbit deltas for camera control (with inertia)
+      orbitDelta:     new THREE.Vector2(0, 0),
+      // Zoom delta for camera radius control (with inertia)
+      zoomDelta:      0,
       // True once the sequence is far enough along to accept interaction
       active:         false,
     };
@@ -94,10 +107,20 @@ export class HeartInteraction {
   }
 
   _bindEvents() {
+    let lastClientX = 0, lastClientY = 0;
+
     const onMove = (x, y) => {
       const ndcX = (x / window.innerWidth)  * 2 - 1;
       const ndcY = -(y / window.innerHeight) * 2 + 1;
       this._mouse.set(ndcX, ndcY);
+
+      if (this._isPointerDown) {
+        // Orbit drag
+        this._rawOrbitDelta.x += (x - lastClientX) / window.innerWidth;
+        this._rawOrbitDelta.y += (y - lastClientY) / window.innerHeight;
+      }
+      lastClientX = x;
+      lastClientY = y;
     };
 
     window.addEventListener('mousemove', (e) => {
@@ -105,14 +128,28 @@ export class HeartInteraction {
     });
 
     window.addEventListener('touchmove', (e) => {
-      if (e.touches.length > 0) {
+      if (e.touches.length === 2) {
+        // Pinch zoom
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        const dist = Math.sqrt(dx*dx + dy*dy);
+        
+        if (this._pinchStartDist !== null) {
+          const delta = this._pinchStartDist - dist;
+          this._rawZoomDelta += delta * 0.05; // Base sensitivity multiplier
+        }
+        this._pinchStartDist = dist;
+      } else if (e.touches.length === 1) {
+        this._pinchStartDist = null;
         onMove(e.touches[0].clientX, e.touches[0].clientY);
       }
-    }, { passive: true });
+    }, { passive: false });
 
-    window.addEventListener('mousedown', () => {
+    window.addEventListener('mousedown', (e) => {
       this._isPointerDown = true;
       this._dragStartMouse.copy(this._mouse);
+      lastClientX = e.clientX;
+      lastClientY = e.clientY;
     });
 
     window.addEventListener('mouseup', () => {
@@ -120,15 +157,32 @@ export class HeartInteraction {
     });
 
     window.addEventListener('touchstart', (e) => {
-      if (e.touches.length > 0) {
-        onMove(e.touches[0].clientX, e.touches[0].clientY);
+      if (e.touches.length === 2) {
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        this._pinchStartDist = Math.sqrt(dx*dx + dy*dy);
+      } else if (e.touches.length > 0) {
+        this._isPointerDown = true;
+        
+        const x = e.touches[0].clientX;
+        const y = e.touches[0].clientY;
+        const ndcX = (x / window.innerWidth)  * 2 - 1;
+        const ndcY = -(y / window.innerHeight) * 2 + 1;
+        
+        this._mouse.set(ndcX, ndcY);
+        this._dragStartMouse.copy(this._mouse);
+        lastClientX = x;
+        lastClientY = y;
       }
-      this._isPointerDown = true;
-      this._dragStartMouse.copy(this._mouse);
     }, { passive: true });
 
-    window.addEventListener('touchend', () => {
-      this._isPointerDown = false;
+    window.addEventListener('touchend', (e) => {
+      if (e.touches.length < 2) this._pinchStartDist = null;
+      if (e.touches.length === 0) this._isPointerDown = false;
+    }, { passive: true });
+
+    window.addEventListener('wheel', (e) => {
+      this._rawZoomDelta += e.deltaY * 0.005;
     }, { passive: true });
   }
 
@@ -139,6 +193,26 @@ export class HeartInteraction {
    */
   update(dt, elapsed) {
     if (!this.out.active) return;
+
+    const iCfg = Config.interaction;
+
+    // Inject raw inputs into velocity with sensitivity
+    this._orbitVelocity.x += this._rawOrbitDelta.x * iCfg.dragSensitivity;
+    this._orbitVelocity.y += this._rawOrbitDelta.y * iCfg.dragSensitivity;
+    this._zoomVelocity += this._rawZoomDelta * iCfg.zoomSensitivity;
+
+    // Reset raw accumulators
+    this._rawOrbitDelta.set(0, 0);
+    this._rawZoomDelta = 0;
+
+    // Apply friction (inertia)
+    const orbitFriction = Math.pow(iCfg.inertiaFriction, dt * 60); 
+    const zoomFriction = Math.pow(iCfg.zoomFriction, dt * 60);
+    this._orbitVelocity.multiplyScalar(orbitFriction);
+    this._zoomVelocity *= zoomFriction;
+
+    this.out.orbitDelta.copy(this._orbitVelocity);
+    this.out.zoomDelta = this._zoomVelocity;
 
     // ── 1. Mouse smoothing ──────────────────────────────────────────
     this._mouseDelta.set(

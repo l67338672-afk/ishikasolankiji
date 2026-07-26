@@ -22,8 +22,17 @@ export const Config = {
   renderer: {
     // Cap DPR — uncapped retina/4K devices tank fill-rate for little
     // visible gain once bloom is active.
-    maxPixelRatio: isLowPower ? 1.5 : 2,
-    antialias: true,
+    maxPixelRatio: isLowPower ? 1.0 : 1.5,
+    antialias: !isLowPower,
+  },
+
+  interaction: {
+    dragSensitivity: 2.0,
+    zoomSensitivity: 0.08,
+    inertiaFriction: 0.92, // Momentum multiplier per frame (0 to 1)
+    zoomFriction: 0.85,    // Zoom momentum multiplier
+    minRadius: 30,         // Closest camera distance
+    maxRadius: 100,        // Farthest camera distance (post-intro)
   },
 
   camera: {
