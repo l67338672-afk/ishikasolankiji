@@ -1,0 +1,240 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #000000;
+  cursor: default;
+}
+
+#scene {
+  display: block;
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  outline: none;
+}
+
+/*
+ * Cinematic foreground overlay for the closing love-letter envelope.
+ * This is deliberately plain CSS/SVG, not part of the Three.js/WebGL
+ * world in #scene: fixed to the viewport (not the canvas or any 3D
+ * transform), stacked above it, and never intercepting input, so it
+ * can never be moved, rotated, or occluded by anything in the 3D
+ * scene below it.
+ */
+#envelope-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 10;
+  pointer-events: none;
+}
+
+/* ------------------------------------------------------------------ */
+/* Envelope illustration — hover, press, and open states              */
+/* ------------------------------------------------------------------ */
+
+/*
+ * .envelope-illustration is the <g> that LetterExperience wires
+ * interactivity onto once the pendulum has settled. pointer-events
+ * is set to none on the parent SVG overlay (so it cannot block the
+ * WebGL canvas below it), but enabled specifically on this group
+ * once the 'is-interactive' class is added — the smallest possible
+ * hit target, exactly the envelope, nothing more.
+ */
+.envelope-illustration {
+  pointer-events: none;
+  cursor: default;
+  /* CSS transform origin at the group's own center, so scale/nudge
+     on hover/press radiates from the envelope's visual center rather
+     than the SVG origin. The SVG-attribute `transform` (set by the
+     pendulum every frame) is a separate transform "slot" from CSS
+     transform — they compose, never fight. */
+  transform-origin: 0px 0px;
+  transition:
+    transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1),
+    filter 0.18s ease;
+  will-change: transform, filter;
+}
+
+.envelope-illustration.is-interactive {
+  pointer-events: all;
+  cursor: pointer;
+}
+
+/* Shared keyboard-focus indicator for every focusable overlay element
+   in this piece (the envelope, and the bouquet in BloomFlowers.js) —
+   invisible to mouse/touch users via :focus-visible, but present for
+   keyboard navigation, matching the accessible interaction already
+   built into both elements. */
+.envelope-illustration:focus-visible,
+.bq-bouquet:focus-visible {
+  outline: 2px solid rgba(255, 182, 210, 0.85);
+  outline-offset: 6px;
+  border-radius: 6px;
+}
+
+/* Gentle lift + subtle glow on hover */
+.envelope-illustration.is-hovering {
+  transform: translateY(-5px) scale(1.045);
+  filter: url(#env-shadow) drop-shadow(0 0 10px rgba(255, 170, 200, 0.55));
+}
+
+/* Tactile squash on press — quick, snappy */
+.envelope-illustration.is-pressed {
+  transform: translateY(2px) scale(0.96);
+  transition:
+    transform 0.08s cubic-bezier(0.25, 0.46, 0.45, 0.94),
+    filter 0.08s ease;
+  filter: url(#env-shadow);
+}
+
+/* ------------------------------------------------------------------ */
+/* Love letter card — grown from the envelope once it opens           */
+/* ------------------------------------------------------------------ */
+
+/*
+ * The card starts at the envelope's screen position (inline styles
+ * set by _buildCard) and CSS-transitions to this centered, readable
+ * final state when the 'is-open' class is applied. Using CSS
+ * transitions here (rather than procedural per-frame JS, which drives
+ * the SVG phases) is the natural, robust way to animate DOM
+ * layout/box properties — it lets the browser handle resize and
+ * compositing during the transition correctly, and it's consistent
+ * with how the rest of this overlay already mixes procedural SVG
+ * motion (the rope, the swing) with CSS where that's the better tool.
+ */
+.love-letter-card {
+  position: fixed;
+  z-index: 20;
+  transform: translate(-50%, -50%) scale(0.92) rotate(-0.4deg);
+  opacity: 0;
+
+  /* Final resting size and position — inline styles are cleared by
+     LetterExperience once the transition finishes so these take over. */
+  left: 50%;
+  top: 50%;
+  width: clamp(280px, 44vw, 520px);
+  height: auto;
+  min-height: 220px;
+
+  background: linear-gradient(160deg, #FFFEF9 0%, #FFF5EE 100%);
+  border-radius: 18px;
+  box-shadow:
+    0 24px 64px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(255, 180, 200, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+
+  padding: 36px 40px 40px;
+  overflow: hidden;
+
+  transition:
+    left   0.72s cubic-bezier(0.22, 1, 0.36, 1),
+    top    0.72s cubic-bezier(0.22, 1, 0.36, 1),
+    width  0.72s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.72s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.72s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity   0.38s ease;
+}
+
+.love-letter-card.is-open {
+  transform: translate(-50%, -50%) scale(1) rotate(0deg);
+  opacity: 1;
+}
+
+/* Subtle lined-paper texture — faint rules across the card */
+.love-letter-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image:
+    repeating-linear-gradient(
+      transparent,
+      transparent 31px,
+      rgba(255, 160, 190, 0.10) 31px,
+      rgba(255, 160, 190, 0.10) 32px
+    );
+  background-position: 0 72px;
+  pointer-events: none;
+  border-radius: inherit;
+}
+
+/* ------------------------------------------------------------------ */
+/* Letter content                                                      */
+/* ------------------------------------------------------------------ */
+
+.love-letter-content {
+  position: relative; /* above the ::before texture */
+  font-family: 'Georgia', 'Times New Roman', serif;
+  font-size: clamp(14px, 2.1vw, 18px);
+  line-height: 1.75;
+  color: #3a1a2a;
+  letter-spacing: 0.012em;
+}
+
+.love-letter-content p {
+  margin: 0 0 0.55em;
+}
+
+.love-letter-content p:last-child {
+  margin-bottom: 0;
+}
+
+/* Extra breathing room — used for paragraph breaks with gapAfter >= 2 */
+.love-letter-content p.gap-2 {
+  margin-bottom: 1.4em;
+}
+
+/* Larger, italic emphasis paragraph — the closing declaration */
+.love-letter-content p.emphasis {
+  font-size: clamp(16px, 2.5vw, 22px);
+  font-style: italic;
+  color: #c0305a;
+  letter-spacing: 0.02em;
+  margin-top: 0.6em;
+}
+
+/* ------------------------------------------------------------------ */
+/* Close button                                                        */
+/* ------------------------------------------------------------------ */
+
+.love-letter-close {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  background: rgba(255, 160, 190, 0.18);
+  border-radius: 50%;
+  color: #c0305a;
+  font-size: 18px;
+  line-height: 28px;
+  text-align: center;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.3s ease, background 0.15s ease, transform 0.15s ease;
+  pointer-events: none;
+}
+
+.love-letter-close.is-visible {
+  opacity: 1;
+  pointer-events: all;
+}
+
+.love-letter-close:hover {
+  background: rgba(255, 140, 170, 0.35);
+  transform: scale(1.12);
+}
+
+.love-letter-close:active {
+  transform: scale(0.94);
+}

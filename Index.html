@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
+  <title>ETERNAL</title>
+  <link rel="stylesheet" href="style.css" />
+
+  <!--
+    Import map: lets the browser resolve bare specifiers ("three",
+    "three/addons/...", "troika-three-text") to real ES module URLs
+    without a bundler. Requires serving over http(s) — most browsers
+    block ES module imports from file://. Use e.g. `npx serve .`
+    or any static file server.
+  -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/",
+
+      "troika-three-text": "https://unpkg.com/troika-three-text@0.49.0/dist/troika-three-text.esm.js",
+
+      "troika-three-utils": "https://unpkg.com/troika-three-utils@0.49.0/dist/troika-three-utils.esm.js",
+      "troika-worker-utils": "https://unpkg.com/troika-worker-utils@0.49.0/dist/troika-worker-utils.esm.js",
+      "webgl-sdf-generator": "https://unpkg.com/webgl-sdf-generator@1.1.1/dist/webgl-sdf-generator.mjs",
+      "bidi-js": "https://unpkg.com/bidi-js@1.0.3/dist/bidi.mjs"
+    }
+  }
+  </script>
+</head>
+<body>
+  <!-- The entire experience is one real-time WebGL canvas. No DOM text. -->
+  <canvas id="scene"></canvas>
+
+  <script type="module" src="src/Main.js"></script>
+</body>
+</html>
